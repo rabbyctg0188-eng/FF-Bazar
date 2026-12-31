@@ -1,0 +1,66 @@
+name: Build FF Bazar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Prepare Web Files
+        run: |
+          mkdir -p www
+          INDEX_FILE=$(find . -type f -name "index.html" \
+            -not -path "./.git/*" \
+            -not -path "./node_modules/*" \
+            -not -path "./android/*" \
+            -print -quit)
+
+          if [ -z "$INDEX_FILE" ]; then
+            echo "ERROR: index.html not found"
+            exit 1
+          fi
+
+          echo "Found HTML file: $INDEX_FILE"
+          cp "$INDEX_FILE" www/index.html
+
+      - name: Configure Capacitor
+        run: |
+          npx cap init "FF Bazar" "com.ffbazar.app" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FF-Bazar-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
